@@ -1207,9 +1207,10 @@ class _MonitorMenu extends StatelessWidget {
     for (int i = 0; i < pi.displays.length; i++) {
       monitorList.add(buildMonitorButton(i));
     }
-    if (supportIndividualWindows && pi.displays.length > 1) {
-      monitorList.add(buildMonitorButton(kAllDisplayValue));
-    }
+    // RustDeskKai: 「すべてのディスプレイ」ボタンは出さない（1・2・3 の個別ボタンだけ並べる）。
+    // if (supportIndividualWindows && pi.displays.length > 1) {
+    //   monitorList.add(buildMonitorButton(kAllDisplayValue));
+    // }
     return monitorList;
   }
 
