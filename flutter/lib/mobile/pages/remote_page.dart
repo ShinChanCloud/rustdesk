@@ -329,7 +329,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     final value = _textController.value;
     if (value.text == _value) return;
     final edit = iosSoftKeyboardEdit(_value, value,
-        filler: initText.length,
         hotkey: inputModel.ctrl || inputModel.alt || inputModel.command);
     if (edit == null) return;
     _value = value.text;

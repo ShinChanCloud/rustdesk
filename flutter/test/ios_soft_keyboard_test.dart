@@ -5,10 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 final filler = '1' * 1024;
 
 SoftKeyboardEdit? edit(String sent, String text,
-        {TextRange composing = TextRange.empty, bool hotkey = false}) =>
+        {int? caret, TextRange composing = TextRange.empty, bool hotkey = false}) =>
     iosSoftKeyboardEdit(
-        sent, TextEditingValue(text: text, composing: composing),
-        filler: filler.length, hotkey: hotkey);
+        sent,
+        TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: caret ?? text.length),
+            composing: composing),
+        hotkey: hotkey);
 
 /// 相手の PC の代わり。送られた変更を文字にする。
 class Remote {
@@ -16,7 +20,7 @@ class Remote {
   String screen = '';
   void onValue(TextEditingValue v) {
     if (v.text == sent) return;
-    final e = iosSoftKeyboardEdit(sent, v, filler: filler.length);
+    final e = iosSoftKeyboardEdit(sent, v);
     if (e == null) return;
     sent = v.text;
     final c = screen.characters;
@@ -99,6 +103,7 @@ void main() {
     'かなは確定まで送らない': ([('か', 1), ('かん', 2)], ''),
     '英語の数字キー': ([('1', 0), ('11', 0), ('112', 0), ('11', 0), ('1', 0)], '1'),
     '前の文字の置き換え': ([('a', 0), ('a1', 0), ('1', 0)], '1'),
+    '先に相手の文字を消してから数字を変換': ([('x', 0), ('', 0), ('１', 1), ('１２', 2), ('12', 0)], '12'),
     '絵文字を入れて消す': ([('😀', 0), ('😀😁', 0), ('😀', 0)], '😀'),
   };
   cases.forEach((name, c) => testWidgets(name, (t) async {
@@ -112,6 +117,14 @@ void main() {
     expect((e.backspaces, e.text), (1, ''));
   });
 
+  test('詰めものが減ったあとでも、変換した数字が届く', () {
+    final f = filler.substring(3);
+    var e = edit('$f１２', '${f}12')!;
+    expect((e.backspaces, e.text), (2, '12'));
+    e = edit('${f}1', '$f一')!;
+    expect((e.backspaces, e.text), (1, '一'));
+  });
+
   test('Ctrl がオンなら、確定前の文字もすぐ送る', () {
     const range = TextRange(start: 1024, end: 1025);
     expect(edit(filler, '${filler}c', composing: range), isNull);
@@ -120,12 +133,13 @@ void main() {
   });
 
   test('カーソルが詰めものの中にあっても、相手の文字を消さない', () {
-    final at = filler.substring(24);
-    var e = edit(filler, '${at}x${filler.substring(at.length)}')!;
+    final at = filler.substring(24), rest = '1' * 24;
+    var e = edit(filler, '${at}x$rest', caret: 1001)!;
     expect((e.backspaces, e.text), (0, 'x'));
-    e = edit('${at}2${filler.substring(at.length)}',
-        '${at}23${filler.substring(at.length)}')!;
-    expect((e.backspaces, e.text), (0, '3'));
+    e = edit('${at}２３$rest', '${at}23$rest', caret: 1002)!;
+    expect((e.backspaces, e.text), (2, '23'));
+    e = edit(filler, filler.substring(1), caret: 999)!;
+    expect((e.backspaces, e.text), (1, ''));
   });
 
   test('2 つ組の漢字は、半分ずつ消えても Backspace 1 回', () {
