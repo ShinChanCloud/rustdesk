@@ -4,13 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 final filler = '1' * 1024;
 
+SoftKeyboardEdit? edit(String sent, String text,
+        {TextRange composing = TextRange.empty, bool hotkey = false}) =>
+    iosSoftKeyboardEdit(
+        sent, TextEditingValue(text: text, composing: composing),
+        filler: filler.length, hotkey: hotkey);
+
 /// 相手の PC の代わり。送られた変更を文字にする。
 class Remote {
   String sent = filler;
   String screen = '';
   void onValue(TextEditingValue v) {
     if (v.text == sent) return;
-    final e = iosSoftKeyboardEdit(sent, v);
+    final e = iosSoftKeyboardEdit(sent, v, filler: filler.length);
     if (e == null) return;
     sent = v.text;
     final c = screen.characters;
@@ -102,8 +108,30 @@ void main() {
       }));
 
   test('打つ前の文字がなくても、消すと Backspace が 1 回届く', () {
-    final e = iosSoftKeyboardEdit(
-        filler, TextEditingValue(text: filler.substring(1)))!;
+    final e = edit(filler, filler.substring(1))!;
+    expect((e.backspaces, e.text), (1, ''));
+  });
+
+  test('Ctrl がオンなら、確定前の文字もすぐ送る', () {
+    const range = TextRange(start: 1024, end: 1025);
+    expect(edit(filler, '${filler}c', composing: range), isNull);
+    final e = edit(filler, '${filler}c', composing: range, hotkey: true)!;
+    expect((e.backspaces, e.text), (0, 'c'));
+  });
+
+  test('カーソルが詰めものの中にあっても、相手の文字を消さない', () {
+    final at = filler.substring(24);
+    var e = edit(filler, '${at}x${filler.substring(at.length)}')!;
+    expect((e.backspaces, e.text), (0, 'x'));
+    e = edit('${at}2${filler.substring(at.length)}',
+        '${at}23${filler.substring(at.length)}')!;
+    expect((e.backspaces, e.text), (0, '3'));
+  });
+
+  test('2 つ組の漢字は、半分ずつ消えても Backspace 1 回', () {
+    final sent = '$filler𠮷';
+    expect(edit(sent, sent.substring(0, sent.length - 1)), isNull);
+    final e = edit(sent, filler)!;
     expect((e.backspaces, e.text), (1, ''));
   });
 }

@@ -10,6 +10,7 @@ class SoftKeyboardEdit {
 // 数字で始まる、数字と区切りだけの並び（1,234.5 / 12:30 / 2026-12-24 など。全角も）。
 final _numeric = RegExp(r'^[0-9０-９][0-9０-９.,:/+\-．，：／＋－]*$');
 
+bool _isHighSurrogate(int c) => (c & 0xFC00) == 0xD800;
 bool _isLowSurrogate(int c) => (c & 0xFC00) == 0xDC00;
 
 /// RustDeskKai: iPhone のソフトキーボードの入力を、相手に送る変更に直す。
@@ -17,13 +18,21 @@ bool _isLowSurrogate(int c) => (c & 0xFC00) == 0xDC00;
 /// [sent] は相手にもう送った文字。確定前の文字（変換中）は送らずに待ち、null を返す。
 /// 数字だけは変換が要らないので、確定前でも打つそばから送る。
 /// 確定で別の文字に変わったときは、送った分を消して入れ直す。
-SoftKeyboardEdit? iosSoftKeyboardEdit(String sent, TextEditingValue value) {
-  if (value.isComposingRangeValid &&
+/// [filler] は、消すキーを効かせるために先頭へ入れてある文字の数。
+/// [hotkey] は Ctrl などがオンのとき。確定前でもすぐ送る。
+SoftKeyboardEdit? iosSoftKeyboardEdit(String sent, TextEditingValue value,
+    {required int filler, bool hotkey = false}) {
+  if (!hotkey &&
+      value.isComposingRangeValid &&
       !value.composing.isCollapsed &&
       !_numeric.hasMatch(value.composing.textInside(value.text))) {
     return null;
   }
   final text = value.text;
+  // iOS は 2 つ組の文字（𠮷 など）を半分ずつ消すことがある。残り半分が消えるまで待つ。
+  if (text.isNotEmpty && _isHighSurrogate(text.codeUnitAt(text.length - 1))) {
+    return null;
+  }
   var common = 0;
   while (common < sent.length &&
       common < text.length &&
@@ -35,6 +44,11 @@ SoftKeyboardEdit? iosSoftKeyboardEdit(String sent, TextEditingValue value) {
       ((common < sent.length && _isLowSurrogate(sent.codeUnitAt(common))) ||
           (common < text.length && _isLowSurrogate(text.codeUnitAt(common))))) {
     --common;
+  }
+  // カーソルが先頭の詰めものの中に動いていたら、増えた文字だけを送る。
+  if (common < filler && text.length >= sent.length) {
+    return SoftKeyboardEdit(
+        0, text.substring(common, common + text.length - sent.length));
   }
   return SoftKeyboardEdit(
       sent.substring(common).characters.length, text.substring(common));
