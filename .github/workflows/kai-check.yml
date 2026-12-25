@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ver: before-v1.00, run: "50957442004", art: rustdeskkai-windows-x64 }
-          - { ver: porkdesk-v1.10, run: "51741127263", art: porkdesk-windows-x64 }
+          - { ver: before-v1.00, run: "50957442004", art: rustdeskkai-windows-x64, title: "" }
+          - { ver: porkdesk-v1.10, run: "51741127263", art: porkdesk-windows-x64, title: RustDesk }
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: "${{ matrix.art }}", run-id: "${{ matrix.run }}", github-token: "${{ github.token }}", path: app }
       - shell: powershell
-        run: ./test/kai_check.ps1 -App "$PWD\app" -Out "$PWD\out"
+        run: ./test/kai_check.ps1 -App "$PWD\app" -Out "$PWD\out" -Title "${{ matrix.title }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "check-${{ matrix.ver }}", path: out }

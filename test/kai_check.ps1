@@ -1,10 +1,10 @@
 # Runs a build on a clean PC, takes screenshots, and reproduces the stuck keyboard grab.
 # The session goes to this same PC with the remote keyboard permission off, so keys cannot loop.
-param([string]$App, [string]$Out)
+param([string]$App, [string]$Out, [string]$Title = "")
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $rep = Join-Path $Out 'result.txt'
-function Say($m) { "$(Get-Date -Format HH:mm:ss) $m" | Tee-Object -FilePath $rep -Append | Write-Host }
+function Say($m) { "$(Get-Date -Format HH:mm:ss) $m" | ForEach-Object { [IO.File]::AppendAllText($rep, "$_`n"); Write-Host $_ } }
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -12,7 +12,7 @@ public static class U {
  public delegate bool EP(IntPtr h, IntPtr l);
  [DllImport("user32")] static extern bool EnumWindows(EP f, IntPtr l); [DllImport("user32")] static extern bool EnumChildWindows(IntPtr h, EP f, IntPtr l);
  [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n); [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
- [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32", CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr h, string s); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
  [StructLayout(LayoutKind.Sequential)] public struct RC { public int l, t, r, b; } [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RC r);
  [DllImport("user32")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l); [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
  [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r); [DllImport("user32")] public static extern bool SetProcessDPIAware();
@@ -54,14 +54,16 @@ foreach ($theme in 'dark', 'light') {
   Set-Conf $theme
   Start-Process $exe -WorkingDirectory $App; $m = Wait-Top 'FLUTTER_RUNNER_WIN32_WINDOW' '' 40; Start-Sleep 12
   Say "$theme main window [$([U]::Txt($m))]"; Shot "1_home_$theme"
+  $q = New-Object U+RC; [void][U]::GetWindowRect($m, [ref]$q); [U]::Click($q.l + 174, $q.t + 127); Start-Sleep 3; Shot "1_settings_$theme"
 }
 Say "windows: $([U]::All())"
+if ($Title) { [void][U]::SetWindowText($m, $Title); Say "title set to $Title for the test" }
 Start-Process $exe -ArgumentList '--connect', '127.0.0.1', '--password', $pw -WorkingDirectory $App
 $rw = Wait-Top 'RustdeskMultiWindow' '' 40
 if ($rw -eq [IntPtr]::Zero) { Shot '2_no_session'; Say 'NG no session window'; exit 1 }
 Start-Sleep 12; [void][U]::MoveWindow($rw, 40, 40, 1300, 900, $true); Start-Sleep 3; Shot '2_session'
 Say "windows: $([U]::All())"
-Start-Process powershell -WindowStyle Minimized -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\kai_probe.ps1", '-File', $keys
+Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\kai_probe.ps1", '-File', $keys
 $pb = Wait-Top '' 'KaiProbe' 30; Start-Sleep 2
 $p = Mid $pb; $r = Mid $rw; $v = [U]::View($rw)
 [U]::Click($p[0], $p[1]); Start-Sleep 1; Test-Keys 'T0 other app, never grabbed'
@@ -73,5 +75,5 @@ Test-Keys 'T3 late click arrives behind the other app'; Shot '4_late_click'
 Start-Sleep 5; Test-Keys 'T3b five seconds later'
 [U]::Click($r[0], $r[1]); Start-Sleep 2; Test-Keys 'T4 remote window in front again'
 [U]::Click($p[0], $p[1]); Start-Sleep 2; Test-Keys 'T5 back to the other app again'
-Get-ChildItem "$env:APPDATA\RustDesk\log" -Recurse -File | ForEach-Object { Get-Content $_.FullName -Encoding UTF8 | Select-String '\[grab\]|panic' } | ForEach-Object { $_.Line } | Tee-Object -FilePath "$Out\grab_log.txt" | Select-Object -Last 30 | Write-Host
+Get-ChildItem "$env:APPDATA\RustDesk\log" -Recurse -File | ForEach-Object { Get-Content $_.FullName -Encoding UTF8 | Select-String '\[grab\]|panic' } | ForEach-Object { $_.Line } | Out-File "$Out\grab_log.txt" -Encoding utf8
 Get-Process rustdesk -ErrorAction SilentlyContinue | Stop-Process -Force
