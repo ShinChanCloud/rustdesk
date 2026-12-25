@@ -746,4 +746,7 @@ extension WindowsTargetExt on int {
   WindowsTarget get windowsVersion => getWindowsTarget(this);
 }
 
+/// PorkDesk: the name people see. The internal app name stays "RustDesk".
+const String kDisplayName = 'PorkDesk';
+
 const kCheckSoftwareUpdateFinish = 'check_software_update_finish';

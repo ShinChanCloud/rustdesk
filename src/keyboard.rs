@@ -81,6 +81,8 @@ lazy_static::lazy_static! {
 }
 
 pub mod shortcuts;
+#[cfg(windows)]
+mod foreground_guard;
 
 pub mod client {
     use super::*;
@@ -116,6 +118,61 @@ pub mod client {
     lazy_static::lazy_static! {
         static ref IS_GRAB_STARTED: Arc<Mutex<bool>> = Arc::new(Mutex::new(false));
         static ref GRAB_STATE: Arc<Mutex<GrabOwnerState>> = Arc::new(Mutex::new(GrabOwnerState::default()));
+    }
+
+    #[cfg(windows)]
+    static FOREGROUND_GUARD: Mutex<foreground_guard::Guard> =
+        Mutex::new(foreground_guard::Guard::new());
+    #[cfg(windows)]
+    static FOREGROUND_WATCHING: AtomicBool = AtomicBool::new(false);
+
+    /// PorkDesk: whether a hooked key may be taken away from the local PC now.
+    /// When a remote window stops being in front, the keys still held on the
+    /// remote side are released once.
+    #[cfg(windows)]
+    pub(super) fn remote_may_take_keys() -> bool {
+        let in_front = foreground_guard::remote_window_in_front();
+        let change = FOREGROUND_GUARD.lock().unwrap().update(in_front);
+        match change {
+            foreground_guard::Change::Suspended => {
+                log::info!("[grab] remote window is not in front, keys stay on this PC");
+                let to_release = take_remote_keys();
+                if !to_release.is_empty() {
+                    // Not on the hook thread: a slow hook is dropped by Windows.
+                    std::thread::spawn(move || {
+                        release_remote_keys_for_events(&get_keyboard_mode(), to_release)
+                    });
+                }
+            }
+            foreground_guard::Change::Resumed => {
+                log::info!("[grab] remote window is in front again");
+            }
+            foreground_guard::Change::None => {}
+        }
+        in_front
+    }
+
+    /// Second line of defence: also notice it when no key is pressed, so that a
+    /// modifier does not stay down on the remote side. Runs only while grabbed.
+    #[cfg(windows)]
+    fn watch_foreground() {
+        if FOREGROUND_WATCHING.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(|| loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if KEYBOARD_HOOKED.load(Ordering::SeqCst) {
+                remote_may_take_keys();
+                continue;
+            }
+            FOREGROUND_WATCHING.store(false, Ordering::SeqCst);
+            // A grab taken between the check and the store saw us as running.
+            if !KEYBOARD_HOOKED.load(Ordering::SeqCst)
+                || FOREGROUND_WATCHING.swap(true, Ordering::SeqCst)
+            {
+                break;
+            }
+        });
     }
 
     #[cfg(target_os = "linux")]
@@ -211,6 +268,8 @@ pub mod client {
                 #[cfg(windows)]
                 {
                     gs.unicode_packet = Default::default();
+                    FOREGROUND_GUARD.lock().unwrap().reset();
+                    watch_foreground();
                 }
                 gs.last_grab = Some(std::time::Instant::now());
                 // Invalidate any in-flight deferred release from the previous
@@ -341,7 +400,7 @@ pub mod client {
     #[cfg(windows)]
     pub(super) fn handle_unicode_packet(event: &Event) -> bool {
         let mut gs = GRAB_STATE.lock().unwrap();
-        if gs.owner.is_none() {
+        if gs.owner.is_none() || !foreground_guard::remote_window_in_front() {
             return false;
         }
         crate::platform::windows::keyboard::handle_unicode_packet(event, &mut gs.unicode_packet)
@@ -722,7 +781,10 @@ fn start_grab_loop() {
                 return None;
             }
 
-            let res = if KEYBOARD_HOOKED.load(Ordering::SeqCst) {
+            let hooked = KEYBOARD_HOOKED.load(Ordering::SeqCst);
+            #[cfg(windows)]
+            let hooked = hooked && client::remote_may_take_keys();
+            let res = if hooked {
                 client::process_event(&get_keyboard_mode(), &event, None);
                 if is_press {
                     None

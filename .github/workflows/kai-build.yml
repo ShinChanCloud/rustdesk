@@ -1,9 +1,9 @@
-name: RustDeskKai Windows x64
+name: PorkDesk Windows x64
 
 on:
   push:
     branches:
-      - kai-build
+      - porkdesk
   workflow_dispatch:
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
@@ -74,6 +74,19 @@ env:
 # binary must not be built from one. CI runs keep them. There is no rust-cache here: its ~2 GB
 # entries rarely hit within the repository's 10 GB cache limit and evicted everything else.
 jobs:
+  guard-test:
+    name: keyboard guard test
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - shell: bash
+        run: |
+          rustc --version
+          rustc -O --edition 2021 --test src/keyboard/foreground_guard.rs -o guard_test.exe
+          ./guard_test.exe --nocapture
+
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
     with:
@@ -334,9 +347,9 @@ jobs:
             ls -l ./libs/portable/Runner.res;
           fi
 
-      - name: Upload RustDeskKai build
+      - name: Upload PorkDesk build
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdeskkai-windows-x64
+          name: porkdesk-windows-x64
           path: ./rustdesk
           if-no-files-found: error
