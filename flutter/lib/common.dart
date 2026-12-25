@@ -254,7 +254,7 @@ class MyTheme {
   static const Color accent80 = Color(0xAAEE527E);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFFF77FA5);
+  static const Color idColor = Color(0xFFEE527E);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
