@@ -1235,7 +1235,6 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
     result
 }
 
-#[inline]
 /// PorkDesk: the name people see. The internal name stays "RustDesk" so that the
 /// settings folder, the service, the ID and the peers are kept.
 pub const DISPLAY_NAME: &str = "PorkDesk";
@@ -1243,6 +1242,7 @@ pub const DISPLAY_NAME: &str = "PorkDesk";
 /// PorkDesk: an official release would overwrite this build, so never offer it.
 const OFFICIAL_UPDATE: bool = false;
 
+#[inline]
 pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
 }
