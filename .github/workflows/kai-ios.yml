@@ -1,9 +1,9 @@
-name: RustDeskKai iOS
+name: PorkDesk iOS
 
 on:
   push:
     branches:
-      - kai-ios
+      - porkdesk-ios
   workflow_dispatch:
 
 permissions:
@@ -196,12 +196,12 @@ jobs:
         run: |
           mkdir Payload
           cp -R flutter/build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app Payload/
-          zip -qry RustDeskKai_iOS_v1.00.ipa Payload
-          ls -l RustDeskKai_iOS_v1.00.ipa
+          zip -qry PorkDesk_iOS_v1.10.ipa Payload
+          ls -l PorkDesk_iOS_v1.10.ipa
 
       - name: Upload ipa
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdeskkai-ios
-          path: RustDeskKai_iOS_v1.00.ipa
+          name: porkdesk-ios
+          path: PorkDesk_iOS_v1.10.ipa
           if-no-files-found: error
