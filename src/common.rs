@@ -1186,6 +1186,10 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    if !OFFICIAL_UPDATE {
+        clear_software_update_url();
+        return Ok(());
+    }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();
@@ -1232,6 +1236,13 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
 }
 
 #[inline]
+/// PorkDesk: the name people see. The internal name stays "RustDesk" so that the
+/// settings folder, the service, the ID and the peers are kept.
+pub const DISPLAY_NAME: &str = "PorkDesk";
+
+/// PorkDesk: an official release would overwrite this build, so never offer it.
+const OFFICIAL_UPDATE: bool = false;
+
 pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
 }

@@ -271,7 +271,30 @@ pub fn translate_locale(name: String, locale: &str) -> String {
         if let Some(value) = placeholder_value.as_ref() {
             s = s.replace("{}", &value);
         }
-        if !crate::is_rustdesk() {
+        // "RustDesk Printer" is the real name of the installed Windows printer, and
+        // "RustDesk Server" is another product.
+        let display_name = |s: String| {
+            if name == "powered_by_me" {
+                return s;
+            }
+            const KEEP: [(&str, &str); 3] = [
+                ("RustDesk Printer", "#A#"),
+                ("RustDesk Server", "#B#"),
+                ("RustDesk server", "#C#"),
+            ];
+            let mut s = s;
+            for (word, mark) in KEEP {
+                s = s.replace(word, mark);
+            }
+            s = s.replace("RustDesk", crate::common::DISPLAY_NAME);
+            for (word, mark) in KEEP {
+                s = s.replace(mark, word);
+            }
+            s
+        };
+        if crate::is_rustdesk() {
+            s = display_name(s);
+        } else {
             if s.contains("RustDesk")
                 && !name.starts_with("upgrade_rustdesk_server_pro")
                 && name != "powered_by_me"
