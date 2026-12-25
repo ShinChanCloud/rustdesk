@@ -15,7 +15,7 @@ public static class U {
  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr h, string s); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
  [StructLayout(LayoutKind.Sequential)] public struct RC { public int l, t, r, b; } [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RC r);
  [DllImport("user32")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l); [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
- [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r); [DllImport("user32")] public static extern bool SetProcessDPIAware();
+ [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r); [DllImport("user32")] public static extern bool SetProcessDPIAware(); [DllImport("user32")] public static extern bool ShowWindow(IntPtr h, int n);
  [DllImport("user32")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e); [DllImport("user32")] static extern void keybd_event(byte v, byte s, int f, IntPtr e); [DllImport("user32")] static extern short GetAsyncKeyState(int v);
  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); } public static string Txt(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
  public static IntPtr Top(string c, string t) { IntPtr o = IntPtr.Zero; EnumWindows((h, l) => { if (IsWindowVisible(h) && (c == "" || Cls(h) == c) && (t == "" || Txt(h).Contains(t))) { o = h; return false; } return true; }, IntPtr.Zero); return o; }
@@ -65,6 +65,8 @@ Start-Sleep 12; [void][U]::MoveWindow($rw, 40, 40, 1300, 900, $true); Start-Slee
 Say "windows: $([U]::All())"
 Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\kai_probe.ps1", '-File', $keys
 $pb = Wait-Top '' 'KaiProbe' 30; Start-Sleep 2
+# the console windows must not cover the remote window
+while (($cw = [U]::Top('ConsoleWindowClass', '')) -ne [IntPtr]::Zero -and $n++ -lt 5) { [void][U]::ShowWindow($cw, 0); Start-Sleep -Milliseconds 300 }
 $p = Mid $pb; $r = Mid $rw; $v = [U]::View($rw)
 [U]::Click($p[0], $p[1]); Start-Sleep 1; Test-Keys 'T0 other app, never grabbed'
 [U]::Click($r[0], $r[1]); Start-Sleep 2; Test-Keys 'T1 remote window in front'; Shot '3_remote_front'
