@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - { ver: before-v1.00, run: "50957442004", art: rustdeskkai-windows-x64, title: "" }
-          - { ver: porkdesk-v1.10, run: "51741127263", art: porkdesk-windows-x64, title: RustDesk }
+          - { ver: porkdesk-v1.10, run: "51749523670", art: porkdesk-windows-x64, title: "" }
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
