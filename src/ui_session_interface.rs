@@ -919,6 +919,17 @@ impl<T: InvokeUiSession> Session<T> {
         self.send(Data::Message(msg_out));
     }
 
+    // PorkDesk: iOS has no clipboard listener, so the phone sends its text explicitly.
+    pub fn send_clipboard_text(&self, value: String) {
+        let mut msg_out = Message::new();
+        msg_out.set_clipboard(Clipboard {
+            content: value.into_bytes().into(),
+            format: ClipboardFormat::Text.into(),
+            ..Default::default()
+        });
+        self.send(Data::Message(msg_out));
+    }
+
     #[cfg(any(target_os = "ios"))]
     pub fn handle_flutter_raw_key_event(
         &self,

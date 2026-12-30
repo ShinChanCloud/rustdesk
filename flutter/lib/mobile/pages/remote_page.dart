@@ -24,6 +24,7 @@ import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../ios_soft_keyboard.dart';
+import '../phone_paste.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
 
@@ -335,7 +336,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     for (var i = 0; i < edit.backspaces; ++i) {
       inputModel.inputKey('VK_BACK');
     }
-    if (edit.text.length > 1) {
+    if (looksPasted(edit.text)) {
+      pastePhoneText(edit.text);
+    } else if (edit.text.length > 1) {
       bind.sessionInputString(sessionId: sessionId, value: edit.text);
     } else if (edit.text.isNotEmpty) {
       inputChar(edit.text);
@@ -553,7 +556,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   bool _handleLocalKeyEvent(KeyEvent event) => handleMobileLocalKeyEvent(event,
-      remoteFocused: _physicalFocusNode.hasPrimaryFocus, inputModel: inputModel);
+      remoteFocused: _physicalFocusNode.hasPrimaryFocus,
+      inputModel: inputModel);
 
   Widget getRawPointerAndKeyBody(Widget child) {
     final ffiModel = Provider.of<FfiModel>(context);
@@ -621,16 +625,26 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   color: Colors.white,
                                   icon: Icon(Icons.keyboard),
                                   onPressed: openKeyboard),
+                              // Six more buttons share this bar; on a narrow
+                              // phone the one above the keyboard is enough.
+                              if (isIOS &&
+                                  MediaQuery.of(context).size.width >= 392)
+                                IconButton(
+                                    color: Colors.white,
+                                    tooltip: translate('Paste'),
+                                    icon: Icon(Icons.content_paste),
+                                    onPressed: pastePhoneClipboard),
                               if (bind.mainGetBuildinOption(
-                                      key: kOptionHideToolbarKeyboardSettings) !=
+                                      key:
+                                          kOptionHideToolbarKeyboardSettings) !=
                                   'Y')
                                 IconButton(
                                   color: Colors.white,
                                   icon: Icon(gFFI.ffiModel.touchMode
                                       ? Icons.touch_app
                                       : Icons.mouse),
-                                  onPressed: () => setState(
-                                      () => _showGestureHelp = !_showGestureHelp),
+                                  onPressed: () => setState(() =>
+                                      _showGestureHelp = !_showGestureHelp),
                                 ),
                             ]) +
                   (isWeb
@@ -1160,6 +1174,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       wrap('', () {
         inputModel.inputKey('VK_RIGHT');
       }, icon: Icons.keyboard_arrow_right),
+      if (isIOS) wrap('Paste', pastePhoneClipboard),
       wrap(isMac ? 'Cmd+C' : 'Ctrl+C', () {
         sendPrompt(isMac, 'VK_C');
       }),
@@ -1555,6 +1570,53 @@ TTextMenu? getResolutionMenu(FFI ffi, String id) {
       });
     },
   );
+}
+
+final _phonePaste = PhonePaste(
+  clipboardAllowed: () =>
+      gFFI.ffiModel.permissions['clipboard'] != false &&
+      !bind.sessionGetToggleOptionSync(
+          sessionId: gFFI.sessionId, arg: 'disable-clipboard'),
+  sendClipboard: (text) =>
+      bind.sessionSendClipboardText(sessionId: gFFI.sessionId, value: text),
+  pressPaste: () {
+    // Not sendPrompt: Shift or Alt left on in the key bar would change the key.
+    final isMac = gFFI.ffiModel.pi.platform == kPeerPlatformMacOS;
+    bind.sessionInputKey(
+        sessionId: gFFI.sessionId,
+        name: 'VK_V',
+        down: false,
+        press: true,
+        alt: false,
+        ctrl: !isMac,
+        shift: false,
+        command: isMac);
+  },
+  typeText: (text) =>
+      bind.sessionInputString(sessionId: gFFI.sessionId, value: text),
+  alive: () => !gFFI.closed && gFFI.inputModel.keyboardInputAllowed,
+);
+
+/// Pastes [text] from the phone at the cursor of the controlled PC.
+void pastePhoneText(String text) {
+  if (!gFFI.inputModel.keyboardInputAllowed || !gFFI.ffiModel.keyboard) return;
+  _phonePaste.paste(text,
+      windows: gFFI.ffiModel.pi.platform == kPeerPlatformWindows);
+}
+
+/// Pastes what was copied on the phone at the cursor of the controlled PC.
+Future<void> pastePhoneClipboard() async {
+  String text = '';
+  try {
+    text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+  } catch (e) {
+    debugPrint('Failed to read the clipboard: $e');
+  }
+  if (text.isEmpty) {
+    showToast(translate('Clipboard is empty'));
+  } else {
+    pastePhoneText(text);
+  }
 }
 
 void sendPrompt(bool isMac, String key) {

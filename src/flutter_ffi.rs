@@ -711,6 +711,13 @@ pub fn session_input_string(session_id: SessionID, value: String) {
     }
 }
 
+// PorkDesk: put text copied on the phone into the clipboard of the controlled side.
+pub fn session_send_clipboard_text(session_id: SessionID, value: String) {
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        session.send_clipboard_text(value);
+    }
+}
+
 // chat_client_mode
 pub fn session_send_chat(session_id: SessionID, text: String) {
     if let Some(session) = sessions::get_session_by_session_id(&session_id) {

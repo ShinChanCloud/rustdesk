@@ -80,7 +80,7 @@ jobs:
         working-directory: flutter
         run: |
           flutter pub get --enforce-lockfile
-          flutter test test/ios_soft_keyboard_test.dart test/id_paste_test.dart
+          flutter test test/ios_soft_keyboard_test.dart test/id_paste_test.dart test/phone_paste_test.dart
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
