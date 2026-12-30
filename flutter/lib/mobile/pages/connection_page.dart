@@ -16,6 +16,7 @@ import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
+import '../id_paste.dart';
 import 'home_page.dart';
 
 /// Connection page for connecting to a remote peer.
@@ -103,6 +104,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
     connect(context, id);
   }
 
+  /// Replaces the whole ID with the copied one. It does not connect by itself,
+  /// so the address can be checked first.
+  void onPasteId(String id) {
+    if (!mounted) return;
+    setState(() {
+      _idController.id = id;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
   void onFocusChanged() {
     _idEmpty.value = _idEditingController.text.isEmpty;
     if (_idFocusNode.hasFocus) {
@@ -161,7 +172,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
             children: <Widget>[
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.only(left: 16, right: 16),
+                  padding: const EdgeInsets.only(left: 16, right: 4),
                   child: RawAutocomplete<Peer>(
                     optionsBuilder: (TextEditingValue textEditingValue) {
                       if (textEditingValue.text == '') {
@@ -327,6 +338,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
               Obx(() => Offstage(
                     offstage: _idEmpty.value,
                     child: IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                            width: 44, height: 48),
+                        padding: EdgeInsets.zero,
                         onPressed: () {
                           setState(() {
                             _idController.clear();
@@ -334,6 +348,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
                         },
                         icon: Icon(Icons.clear, color: MyTheme.darkGray)),
                   )),
+              IdPasteButton(
+                tooltip: translate('Paste'),
+                color: MyTheme.darkGray,
+                onPaste: onPasteId,
+                onEmpty: () => showToast(translate('Clipboard is empty')),
+              ),
               SizedBox(
                 width: 60,
                 height: 60,

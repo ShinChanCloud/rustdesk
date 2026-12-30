@@ -80,7 +80,7 @@ jobs:
         working-directory: flutter
         run: |
           flutter pub get --enforce-lockfile
-          flutter test test/ios_soft_keyboard_test.dart
+          flutter test test/ios_soft_keyboard_test.dart test/id_paste_test.dart
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
@@ -196,12 +196,12 @@ jobs:
         run: |
           mkdir Payload
           cp -R flutter/build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app Payload/
-          zip -qry PorkDesk_iOS_v1.10.ipa Payload
-          ls -l PorkDesk_iOS_v1.10.ipa
+          zip -qry PorkDesk_iOS_v1.11.ipa Payload
+          ls -l PorkDesk_iOS_v1.11.ipa
 
       - name: Upload ipa
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: porkdesk-ios
-          path: PorkDesk_iOS_v1.10.ipa
+          path: PorkDesk_iOS_v1.11.ipa
           if-no-files-found: error
